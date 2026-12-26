@@ -1,0 +1,12 @@
+{
+  "name": "ZestRoute — Fresh Food Delivery",
+  "short_name": "ZestRoute",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#e85d24",
+  "icons": [
+    { "src": "https://via.placeholder.com/192/E85D24/FFFFFF?text=ZR", "sizes": "192x192", "type": "image/png" },
+    { "src": "https://via.placeholder.com/512/E85D24/FFFFFF?text=ZR", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "zestroute-platform",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:customer": "npm --workspace=@zestroute/customer run dev",
+    "dev:restaurant": "npm --workspace=@zestroute/restaurant run dev",
+    "dev:delivery": "npm --workspace=@zestroute/delivery run dev",
+    "dev:admin": "npm --workspace=@zestroute/admin run dev",
+    "build": "npm run build:shared && npm run build:ui && npm run build:apps",
+    "build:shared": "npm --workspace=@zestroute/shared run build",
+    "build:ui": "npm --workspace=@zestroute/ui run build",
+    "build:apps": "npm --workspace=@zestroute/customer run build && npm --workspace=@zestroute/restaurant run build && npm --workspace=@zestroute/delivery run build && npm --workspace=@zestroute/admin run build",
+    "typecheck": "npm --workspace=@zestroute/shared run typecheck && npm --workspace=@zestroute/ui run typecheck && npm --workspace=@zestroute/customer run typecheck && npm --workspace=@zestroute/restaurant run typecheck && npm --workspace=@zestroute/delivery run typecheck && npm --workspace=@zestroute/admin run typecheck",
+    "test": "npm --workspace=@zestroute/shared run test"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  --zr-bg-light: #faf8f5;
+  --zr-bg-dark: #111215;
+  --zr-surface-light: #ffffff;
+  --zr-surface-dark: #1a1c21;
+  --zr-surface-muted-light: #f3efe8;
+  --zr-surface-muted-dark: #23262e;
+  --zr-border-light: #e5dfd5;
+  --zr-border-dark: #2d313b;
+  --zr-text-light: #18181b;
+  --zr-text-dark: #f4f4f5;
+  --zr-text-muted-light: #5c5a55;
+  --zr-text-muted-dark: #a1a1aa;
+
+  --zr-brand-light: #e85d24;
+  --zr-brand-dark: #ff7844;
+  --zr-brand-hover-light: #cf4e19;
+  --zr-brand-hover-dark: #ff8c5e;
+
+  --zr-bg: var(--zr-bg-light);
+  --zr-surface: var(--zr-surface-light);
+  --zr-surface-muted: var(--zr-surface-muted-light);
+  --zr-border: var(--zr-border-light);
+  --zr-text: var(--zr-text-light);
+  --zr-text-muted: var(--zr-text-muted-light);
+  --zr-brand: var(--zr-brand-light);
+  --zr-brand-hover: var(--zr-brand-hover-light);
+
+  --zr-target-size: 24px;
+  --zr-font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --zr-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --zr-bg: var(--zr-bg-dark);
+    --zr-surface: var(--zr-surface-dark);
+    --zr-surface-muted: var(--zr-surface-muted-dark);
+    --zr-border: var(--zr-border-dark);
+    --zr-text: var(--zr-text-dark);
+    --zr-text-muted: var(--zr-text-muted-dark);
+    --zr-brand: var(--zr-brand-dark);
+    --zr-brand-hover: var(--zr-brand-hover-dark);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --zr-bg: light-dark(var(--zr-bg-light), var(--zr-bg-dark));
+    --zr-surface: light-dark(var(--zr-surface-light), var(--zr-surface-dark));
+    --zr-surface-muted: light-dark(var(--zr-surface-muted-light), var(--zr-surface-muted-dark));
+    --zr-border: light-dark(var(--zr-border-light), var(--zr-border-dark));
+    --zr-text: light-dark(var(--zr-text-light), var(--zr-text-dark));
+    --zr-text-muted: light-dark(var(--zr-text-muted-light), var(--zr-text-muted-dark));
+    --zr-brand: light-dark(var(--zr-brand-light), var(--zr-brand-dark));
+    --zr-brand-hover: light-dark(var(--zr-brand-hover-light), var(--zr-brand-hover-dark));
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --zr-target-size: 44px;
+  }
+}
+
+html {
+  font-family: var(--zr-font-sans);
+  background-color: var(--zr-bg);
+  color: var(--zr-text);
+  accent-color: var(--zr-brand);
+  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background-color: var(--zr-bg);
+  color: var(--zr-text);
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+img, video {
+  max-inline-size: 100%;
+}
+
+:where(button, select, input:not([type="checkbox"], [type="radio"]), [role="button"]) {
+  min-block-size: var(--zr-target-size);
+}
+
+/* Native <dialog> top-layer scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  background-color: var(--zr-surface);
+  color: var(--zr-text);
+  border: 1px solid var(--zr-border);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(0 0 0 / 0.56);
+  backdrop-filter: blur(4px);
+}
+
+/* Responsive @container DataTable */
+.zr-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 76vh);
+  container-type: inline-size;
+  border: 1px solid var(--zr-border);
+  border-radius: 1rem;
+  background-color: var(--zr-surface);
+}
+
+.zr-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.zr-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--zr-surface-muted);
+  color: var(--zr-text-muted);
+  font-weight: 600;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--zr-border);
+  white-space: nowrap;
+}
+
+.zr-table tbody td,
+.zr-table tbody th {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--zr-border);
+  vertical-align: middle;
+}
+
+@container (width < 600px) {
+  .zr-table,
+  .zr-table thead,
+  .zr-table tbody,
+  .zr-table tr,
+  .zr-table th,
+  .zr-table td {
+    display: block;
+  }
+
+  .zr-table thead {
+    display: none;
+  }
+
+  .zr-table tbody tr {
+    margin: 0.75rem;
+    border: 1px solid var(--zr-border);
+    border-radius: 0.75rem;
+    padding: 0.5rem 0;
+    background-color: var(--zr-surface);
+  }
+
+  .zr-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--zr-border) 50%, transparent);
+  }
+
+  .zr-table tbody td:last-child {
+    border-bottom: none;
+  }
+
+  .zr-table tbody td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--zr-text-muted);
+  }
+}
+
+.zr-safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.zr-safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+}
+
+.tabular-nums {
+  font-family: var(--zr-font-mono);
+  font-variant-numeric: tabular-nums;
+}

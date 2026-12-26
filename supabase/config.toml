@@ -1,0 +1,58 @@
+project_id = "zestroute-platform"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175",
+  "http://localhost:5176"
+]
+jwt_expiry = 3600
+enable_signup = true
+
+[functions.create-order]
+verify_jwt = true
+
+[functions.verify-payment]
+verify_jwt = true
+
+[functions.payment-webhook]
+verify_jwt = false
+
+[functions.dispatch-order]
+verify_jwt = true
+
+[functions.respond-dispatch]
+verify_jwt = true
+
+[functions.update-order-status]
+verify_jwt = true
+
+[functions.process-refund]
+verify_jwt = true
+
+[functions.compute-settlements]
+verify_jwt = true
+
+[functions.send-notification]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
