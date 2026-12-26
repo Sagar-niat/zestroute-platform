@@ -252,6 +252,32 @@ Deno.serve(async (req) => {
       note: isCodOrZero ? 'Order placed' : 'Awaiting payment verification',
     });
 
+    if (walletUsed > 0) {
+      await admin.from('profiles').update({
+        wallet_balance: Number((walletAvailable - walletUsed).toFixed(2)),
+      }).eq('id', user.id);
+
+      await admin.from('transactions').insert({
+        order_id: order.id,
+        user_id: user.id,
+        tx_type: 'wallet_debit',
+        direction: 'debit',
+        amount: walletUsed,
+        reference_id: order.order_number,
+        description: `ZestWallet applied to ${order.order_number}`,
+      });
+    }
+
+    if (isCodOrZero) {
+      await admin.from('notifications').insert({
+        user_id: restaurant.owner_id,
+        title: `New Order ${order.order_number}`,
+        body: `Rs.${totalAmount.toFixed(2)} · Tap to accept and start preparing`,
+        category: 'order',
+        action_url: '/orders',
+      });
+    }
+
     if (couponId && discountAmount > 0) {
       await admin.from('coupon_redemptions').insert({
         coupon_id: couponId,

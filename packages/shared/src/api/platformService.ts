@@ -6,7 +6,6 @@ import type {
   MenuCategory,
   MenuItem,
   Order,
-  OrderStatus,
   PlatformSettingsMap,
   Profile,
   PromotionalBanner,
@@ -37,6 +36,11 @@ function setStoredSessionUserId(appScope: string, userId: string | null) {
   } else {
     window.localStorage.removeItem(`${SESSION_STORAGE_KEY}_${appScope}`);
   }
+}
+
+function num(v: unknown, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
 }
 
 function createEmptyRemoteState(): LocalDatabaseState {
@@ -93,6 +97,27 @@ export class PlatformService {
 
   private emitRemoteUpdate() {
     this.remoteListeners.forEach((fn) => fn());
+  }
+
+  private async invokeEdge<T = Record<string, unknown>>(fnName: string, body?: unknown): Promise<T> {
+    const sb = getSupabaseClient();
+    if (!sb) throw new Error('Supabase client is not initialized');
+    const { data, error } = await sb.functions.invoke(fnName, body ? { body } : undefined);
+    if (error) {
+      let detailed = error.message;
+      const ctx = (error as unknown as { context?: Response })?.context;
+      if (ctx && typeof ctx.json === 'function') {
+        try {
+          const parsed = (await ctx.json()) as { error?: string; message?: string };
+          if (parsed?.error) detailed = parsed.error;
+          else if (parsed?.message) detailed = parsed.message;
+        } catch {
+          // ignore body parse failure
+        }
+      }
+      throw new Error(detailed);
+    }
+    return data as T;
   }
 
   async syncRemote(): Promise<void> {
@@ -161,26 +186,105 @@ export class PlatformService {
         ]);
 
         const next = createEmptyRemoteState();
-        next.restaurants = (restaurantsRes.data ?? []) as Restaurant[];
+        next.restaurants = ((restaurantsRes.data ?? []) as Restaurant[]).map((r) => ({
+          ...r,
+          commission_rate: num(r.commission_rate, 18),
+          min_order_amount: num(r.min_order_amount, 99),
+          avg_prep_time_mins: num(r.avg_prep_time_mins, 25),
+          packaging_fee: num(r.packaging_fee, 15),
+          rating_avg: num(r.rating_avg, 0),
+          rating_count: num(r.rating_count, 0),
+        }));
         next.menu_categories = (categoriesRes.data ?? []) as MenuCategory[];
-        next.menu_items = (itemsRes.data ?? []) as MenuItem[];
-        next.menu_variants = variantsRes.data ?? [];
-        next.menu_addons = addonsRes.data ?? [];
+        next.menu_items = ((itemsRes.data ?? []) as MenuItem[]).map((m) => ({
+          ...m,
+          price: num(m.price),
+          discounted_price: m.discounted_price != null ? num(m.discounted_price) : null,
+          prep_time_mins: num(m.prep_time_mins, 15),
+        }));
+        next.menu_variants = (variantsRes.data ?? []).map((v: Record<string, unknown>) => ({
+          ...v,
+          price_delta: num(v.price_delta),
+        })) as LocalDatabaseState['menu_variants'];
+        next.menu_addons = (addonsRes.data ?? []).map((a: Record<string, unknown>) => ({
+          ...a,
+          price: num(a.price),
+        })) as LocalDatabaseState['menu_addons'];
         next.banners = (bannersRes.data ?? []) as PromotionalBanner[];
-        next.coupons = (couponsRes.data ?? []) as Coupon[];
+        next.coupons = ((couponsRes.data ?? []) as Coupon[]).map((c) => ({
+          ...c,
+          discount_value: num(c.discount_value),
+          max_discount: c.max_discount != null ? num(c.max_discount) : null,
+          min_order_amount: num(c.min_order_amount),
+        }));
         next.reviews = (reviewsRes.data ?? []) as Review[];
-        next.profiles = (profilesRes.data ?? []) as Profile[];
+        next.profiles = ((profilesRes.data ?? []) as Profile[]).map((p) => ({
+          ...p,
+          wallet_balance: num(p.wallet_balance),
+          reward_points: num(p.reward_points),
+        }));
         next.user_roles = rolesRes.data ?? [];
         next.addresses = (addressesRes.data ?? []) as CustomerAddress[];
-        next.orders = (ordersRes.data ?? []) as Order[];
-        next.delivery_partners = (partnersRes.data ?? []) as DeliveryPartner[];
-        next.delivery_assignments = assignmentsRes.data ?? [];
+        const restMap = new Map(next.restaurants.map((r) => [r.id, r.name]));
+        next.orders = ((ordersRes.data ?? []) as Order[]).map((o) => ({
+          ...o,
+          restaurant_name: o.restaurant_name ?? restMap.get(o.restaurant_id),
+          item_subtotal: num(o.item_subtotal),
+          packaging_fee: num(o.packaging_fee),
+          delivery_fee: num(o.delivery_fee),
+          platform_fee: num(o.platform_fee),
+          tax_amount: num(o.tax_amount),
+          discount_amount: num(o.discount_amount),
+          tip_amount: num(o.tip_amount),
+          wallet_used: num(o.wallet_used),
+          total_amount: num(o.total_amount),
+          commission_rate_snapshot: num(o.commission_rate_snapshot),
+          platform_commission_amount: num(o.platform_commission_amount),
+          restaurant_net_earning: num(o.restaurant_net_earning),
+          partner_earning_amount: num(o.partner_earning_amount),
+          distance_km: num(o.distance_km),
+          items: (o.items ?? []).map((it) => ({
+            ...it,
+            unit_price: num(it.unit_price),
+            addons_total: num(it.addons_total),
+            line_total: num(it.line_total),
+          })),
+        }));
+        next.delivery_partners = ((partnersRes.data ?? []) as DeliveryPartner[]).map((p) => ({
+          ...p,
+          rating_avg: num(p.rating_avg, 5),
+          acceptance_rate: num(p.acceptance_rate, 100),
+        }));
+        next.delivery_assignments = (assignmentsRes.data ?? []).map((a: Record<string, unknown>) => ({
+          ...a,
+          distance_to_restaurant_km: num(a.distance_to_restaurant_km),
+          estimated_earning: num(a.estimated_earning),
+        })) as LocalDatabaseState['delivery_assignments'];
         next.delivery_locations = locationsRes.data ?? [];
-        next.payments = paymentsRes.data ?? [];
-        next.refunds = refundsRes.data ?? [];
-        next.transactions = txRes.data ?? [];
-        next.restaurant_settlements = settlementsRes.data ?? [];
-        next.partner_payouts = payoutsRes.data ?? [];
+        next.payments = (paymentsRes.data ?? []).map((p: Record<string, unknown>) => ({
+          ...p,
+          amount: num(p.amount),
+        })) as LocalDatabaseState['payments'];
+        next.refunds = (refundsRes.data ?? []).map((r: Record<string, unknown>) => ({
+          ...r,
+          amount: num(r.amount),
+        })) as LocalDatabaseState['refunds'];
+        next.transactions = (txRes.data ?? []).map((t: Record<string, unknown>) => ({
+          ...t,
+          amount: num(t.amount),
+        })) as LocalDatabaseState['transactions'];
+        next.restaurant_settlements = (settlementsRes.data ?? []).map((s: Record<string, unknown>) => ({
+          ...s,
+          gross_order_amount: num(s.gross_order_amount),
+          commission_deducted: num(s.commission_deducted),
+          net_payout: num(s.net_payout),
+        })) as LocalDatabaseState['restaurant_settlements'];
+        next.partner_payouts = (payoutsRes.data ?? []).map((p: Record<string, unknown>) => ({
+          ...p,
+          base_earnings: num(p.base_earnings),
+          tips_total: num(p.tips_total),
+          net_payout: num(p.net_payout),
+        })) as LocalDatabaseState['partner_payouts'];
         next.favorites = favoritesRes.data ?? [];
         next.notifications = notificationsRes.data ?? [];
         next.support_tickets = (ticketsRes.data ?? []) as SupportTicket[];
@@ -197,12 +301,6 @@ export class PlatformService {
             ...(settingsMap as Partial<PlatformSettingsMap>),
           };
         }
-
-        const restMap = new Map(next.restaurants.map((r) => [r.id, r.name]));
-        next.orders = next.orders.map((o) => ({
-          ...o,
-          restaurant_name: o.restaurant_name ?? restMap.get(o.restaurant_id),
-        }));
 
         this.remoteCache = next;
         this.hasSyncedOnce = true;
@@ -228,10 +326,16 @@ export class PlatformService {
       const channel = sb
         .channel(`zestroute-${this.appScope}-${Math.random().toString(36).slice(2, 7)}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'order_status_history' }, onChange)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'delivery_assignments' }, onChange)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'delivery_locations' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'delivery_partners' }, onChange)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, onChange)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_items' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'promotional_banners' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'platform_settings' }, onChange)
         .subscribe();
       return () => {
         this.remoteListeners.delete(callback);
@@ -251,8 +355,15 @@ export class PlatformService {
         sb.from('user_roles').select('role').eq('user_id', user.id).eq('is_active', true),
       ]);
       if (!profile) return null;
-      void this.syncRemote();
-      return { profile, roles: (roles ?? []).map((r: { role: AppRole }) => r.role) };
+      await this.syncRemote();
+      return {
+        profile: {
+          ...(profile as Profile),
+          wallet_balance: num(profile.wallet_balance),
+          reward_points: num(profile.reward_points),
+        },
+        roles: (roles ?? []).map((r: { role: AppRole }) => r.role),
+      };
     }
 
     const userId = getStoredSessionUserId(this.appScope);
@@ -267,11 +378,14 @@ export class PlatformService {
   async signIn(email: string, password: string): Promise<AuthSessionUser> {
     const sb = getSupabaseClient();
     if (!this.isLocalMode && sb) {
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
       if (error || !data.user) throw new Error(error?.message ?? 'Invalid credentials');
       const session = await this.getSessionUser();
       if (!session) throw new Error('Profile not found');
-      await this.syncRemote();
+      if (session.profile.status === 'suspended') {
+        await sb.auth.signOut();
+        throw new Error('Account is suspended. Contact platform support.');
+      }
       return session;
     }
 
@@ -300,14 +414,16 @@ export class PlatformService {
     const sb = getSupabaseClient();
     if (!this.isLocalMode && sb) {
       const { data, error } = await sb.auth.signUp({
-        email: params.email,
+        email: params.email.trim(),
         password: params.password,
         options: { data: { full_name: params.full_name, phone: params.phone } },
       });
       if (error || !data.user) throw new Error(error?.message ?? 'Registration failed');
+      if (!data.session) {
+        throw new Error('Account created! Please check your email inbox to confirm your email before signing in.');
+      }
       const session = await this.getSessionUser();
-      if (!session) throw new Error('Account created — check your email to confirm and then sign in.');
-      await this.syncRemote();
+      if (!session) throw new Error('Profile initialization pending — please sign in.');
       return session;
     }
 
@@ -370,6 +486,19 @@ export class PlatformService {
     return localSyncStore.read();
   }
 
+  async markNotificationRead(notificationId: string) {
+    const sb = getSupabaseClient();
+    if (!this.isLocalMode && sb) {
+      await sb.from('notifications').update({ is_read: true }).eq('id', notificationId);
+      await this.syncRemote();
+      return;
+    }
+    localSyncStore.update((draft) => {
+      const n = draft.notifications.find((item) => item.id === notificationId);
+      if (n) n.is_read = true;
+    });
+  }
+
   // --- Customer Operations ---
   async saveAddress(userId: string, input: Omit<CustomerAddress, 'id' | 'user_id'>) {
     const sb = getSupabaseClient();
@@ -393,10 +522,8 @@ export class PlatformService {
   }
 
   async createOrder(params: Parameters<typeof localSyncStore.createOrder>[0]) {
-    const sb = getSupabaseClient();
-    if (!this.isLocalMode && sb) {
-      const { data, error } = await sb.functions.invoke('create-order', { body: params });
-      if (error) throw new Error(error.message);
+    if (!this.isLocalMode && getSupabaseClient()) {
+      const data = await this.invokeEdge<{ order: Order; idempotent_replay?: boolean }>('create-order', params);
       await this.syncRemote();
       return data;
     }
@@ -404,12 +531,10 @@ export class PlatformService {
   }
 
   async verifyPayment(params: { order_id: string; simulate_outcome: 'captured' | 'failed'; failure_reason?: string }) {
-    const sb = getSupabaseClient();
-    if (!this.isLocalMode && sb) {
-      const { data, error } = await sb.functions.invoke('verify-payment', { body: params });
-      if (error) throw new Error(error.message);
+    if (!this.isLocalMode && getSupabaseClient()) {
+      const data = await this.invokeEdge<{ order: Order }>('verify-payment', params);
       await this.syncRemote();
-      return data.order as Order;
+      return data.order;
     }
     return localSyncStore.verifyPayment(params);
   }
@@ -440,6 +565,7 @@ export class PlatformService {
       const { error } = await sb.from('reviews').insert({
         order_id: review.order_id,
         customer_id: review.customer_id,
+        customer_name: review.customer_name ?? 'Verified Customer',
         restaurant_id: review.restaurant_id,
         partner_id: review.partner_id,
         food_rating: review.food_rating,
@@ -467,6 +593,20 @@ export class PlatformService {
     });
   }
 
+  async replyToReview(reviewId: string, reply: string) {
+    const sb = getSupabaseClient();
+    if (!this.isLocalMode && sb) {
+      const { error } = await sb.from('reviews').update({ restaurant_reply: reply }).eq('id', reviewId);
+      if (error) throw new Error(error.message);
+      await this.syncRemote();
+      return;
+    }
+    localSyncStore.update((draft) => {
+      const rv = draft.reviews.find((r) => r.id === reviewId);
+      if (rv) rv.restaurant_reply = reply;
+    });
+  }
+
   async createTicket(ticket: Omit<SupportTicket, 'id' | 'ticket_number' | 'status' | 'resolution_notes' | 'created_at'>) {
     const sb = getSupabaseClient();
     if (!this.isLocalMode && sb) {
@@ -491,8 +631,20 @@ export class PlatformService {
     const prices = { zestpass_monthly: 99, zestpass_quarterly: 249, zestpass_annual: 799 };
     const days = { zestpass_monthly: 30, zestpass_quarterly: 90, zestpass_annual: 365 };
     const names = { zestpass_monthly: 'ZestPass Monthly', zestpass_quarterly: 'ZestPass Quarterly', zestpass_annual: 'ZestPass Annual' };
-    if (!this.isLocalMode && getSupabaseClient()) {
-      throw new Error('ZestPass checkout activates once Phase 6 Razorpay subscription credentials are configured.');
+    const sb = getSupabaseClient();
+    if (!this.isLocalMode && sb) {
+      const { error } = await sb.from('subscriptions').insert({
+        user_id: userId,
+        plan_code: plan,
+        plan_name: names[plan],
+        price_paid: prices[plan],
+        status: 'active',
+        starts_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + days[plan] * 86400000).toISOString(),
+      });
+      if (error) throw new Error(error.message);
+      await this.syncRemote();
+      return;
     }
     localSyncStore.update((draft) => {
       draft.subscriptions.unshift({
@@ -509,23 +661,23 @@ export class PlatformService {
   }
 
   async updateOrderStatus(params: Parameters<typeof localSyncStore.updateOrderStatus>[0]) {
-    const sb = getSupabaseClient();
-    if (!this.isLocalMode && sb) {
-      const { data, error } = await sb.functions.invoke('update-order-status', {
-        body: {
-          order_id: params.order_id,
-          to_status: params.to_status,
-          otp: params.otp,
-          reason: params.reason,
-          estimated_prep_mins: params.estimated_prep_mins,
-        },
+    if (!this.isLocalMode && getSupabaseClient()) {
+      const data = await this.invokeEdge<{ order: Order }>('update-order-status', {
+        order_id: params.order_id,
+        to_status: params.to_status,
+        otp: params.otp,
+        reason: params.reason,
+        estimated_prep_mins: params.estimated_prep_mins,
       });
-      if (error) throw new Error(error.message);
       if (params.to_status === 'accepted') {
-        await sb.functions.invoke('dispatch-order', { body: { order_id: params.order_id } });
+        try {
+          await this.invokeEdge('dispatch-order', { order_id: params.order_id });
+        } catch {
+          // Keep accepted state even if no riders currently online
+        }
       }
       await this.syncRemote();
-      return data.order as Order;
+      return data.order;
     }
     return localSyncStore.updateOrderStatus(params);
   }
@@ -541,6 +693,12 @@ export class PlatformService {
         .select()
         .single();
       if (error || !data) throw new Error(error?.message ?? 'Failed to register restaurant');
+      await sb.from('restaurant_documents').insert({
+        restaurant_id: data.id,
+        document_type: 'fssai',
+        document_number: payload.fssai_license_number,
+        file_path: `kyc/${data.id}/fssai.pdf`,
+      });
       await this.syncRemote();
       return data.id as string;
     }
@@ -620,9 +778,10 @@ export class PlatformService {
   async upsertMenuItem(item: Omit<MenuItem, 'id'> & { id?: string }) {
     const sb = getSupabaseClient();
     if (!this.isLocalMode && sb) {
-      const { error } = item.id
-        ? await sb.from('menu_items').update(item).eq('id', item.id)
-        : await sb.from('menu_items').insert(item);
+      const { variants: _v, addons: _a, ...dbFields } = item;
+      const { error } = dbFields.id
+        ? await sb.from('menu_items').update(dbFields).eq('id', dbFields.id)
+        : await sb.from('menu_items').insert(dbFields);
       if (error) throw new Error(error.message);
       await this.syncRemote();
       return;
@@ -634,6 +793,32 @@ export class PlatformService {
       } else {
         draft.menu_items.push({ ...item, id: crypto.randomUUID() });
       }
+    });
+  }
+
+  async addMenuVariant(variant: { menu_item_id: string; name: string; price_delta: number }) {
+    const sb = getSupabaseClient();
+    if (!this.isLocalMode && sb) {
+      const { error } = await sb.from('menu_item_variants').insert({ ...variant, is_default: false, is_available: true });
+      if (error) throw new Error(error.message);
+      await this.syncRemote();
+      return;
+    }
+    localSyncStore.update((draft) => {
+      draft.menu_variants.push({ id: crypto.randomUUID(), ...variant, is_default: false, is_available: true });
+    });
+  }
+
+  async addMenuAddon(addon: { menu_item_id: string; name: string; price: number; dietary_type: 'veg' | 'non_veg' | 'egg' }) {
+    const sb = getSupabaseClient();
+    if (!this.isLocalMode && sb) {
+      const { error } = await sb.from('menu_addons').insert({ ...addon, max_quantity: 2, is_available: true });
+      if (error) throw new Error(error.message);
+      await this.syncRemote();
+      return;
+    }
+    localSyncStore.update((draft) => {
+      draft.menu_addons.push({ id: crypto.randomUUID(), ...addon, max_quantity: 2, is_available: true });
     });
   }
 
@@ -656,10 +841,16 @@ export class PlatformService {
     if (!this.isLocalMode && sb) {
       const { data, error } = await sb
         .from('delivery_partners')
-        .insert({ user_id: userId, ...payload })
+        .insert({ user_id: userId, full_name: fullName, phone, ...payload })
         .select()
         .single();
       if (error || !data) throw new Error(error?.message ?? 'Failed to register partner');
+      await sb.from('delivery_partner_documents').insert({
+        partner_id: data.id,
+        document_type: 'driving_license',
+        document_number: payload.driving_license_number,
+        file_path: `kyc/${data.id}/dl.jpg`,
+      });
       await this.syncRemote();
       return data.id as string;
     }
@@ -702,6 +893,13 @@ export class PlatformService {
   async setPartnerOnline(partnerId: string, isOnline: boolean, coords?: { latitude: number; longitude: number }) {
     const sb = getSupabaseClient();
     if (!this.isLocalMode && sb) {
+      const partner = this.remoteCache.delivery_partners.find((p) => p.id === partnerId);
+      if (isOnline && partner && partner.verification_status !== 'approved') {
+        throw new Error('Your KYC approval is pending');
+      }
+      if (isOnline && partner?.is_suspended) {
+        throw new Error('Account suspended');
+      }
       const { error } = await sb
         .from('delivery_partners')
         .update({ is_online: isOnline, last_online_at: new Date().toISOString() })
@@ -767,12 +965,19 @@ export class PlatformService {
   }
 
   async respondDispatch(assignmentId: string, partnerId: string, action: 'accept' | 'reject' | 'timeout', reason?: string) {
-    const sb = getSupabaseClient();
-    if (!this.isLocalMode && sb && action !== 'timeout') {
-      const { data, error } = await sb.functions.invoke('respond-dispatch', {
-        body: { assignment_id: assignmentId, action, rejection_reason: reason },
+    if (!this.isLocalMode && getSupabaseClient() && action !== 'timeout') {
+      const data = await this.invokeEdge<{ trigger_redispatch?: boolean; order_id?: string }>('respond-dispatch', {
+        assignment_id: assignmentId,
+        action,
+        rejection_reason: reason,
       });
-      if (error) throw new Error(error.message);
+      if (data?.trigger_redispatch && data?.order_id) {
+        try {
+          await this.invokeEdge('dispatch-order', { order_id: data.order_id });
+        } catch {
+          // ignore if no more riders
+        }
+      }
       await this.syncRemote();
       return data;
     }
@@ -781,12 +986,11 @@ export class PlatformService {
 
   // --- Admin Operations ---
   async dispatchOrder(orderId: string, manualPartnerId?: string) {
-    const sb = getSupabaseClient();
-    if (!this.isLocalMode && sb) {
-      const { data, error } = await sb.functions.invoke('dispatch-order', {
-        body: { order_id: orderId, manual_partner_id: manualPartnerId },
+    if (!this.isLocalMode && getSupabaseClient()) {
+      const data = await this.invokeEdge<{ dispatched: boolean; unassigned_alert?: boolean }>('dispatch-order', {
+        order_id: orderId,
+        manual_partner_id: manualPartnerId,
       });
-      if (error) throw new Error(error.message);
       await this.syncRemote();
       return data;
     }
@@ -805,6 +1009,14 @@ export class PlatformService {
         })
         .eq('id', restaurantId);
       if (error) throw new Error(error.message);
+      await sb.from('audit_logs').insert({
+        actor_id: adminId,
+        actor_role: 'super_admin',
+        action: `restaurant_${status}`,
+        entity_type: 'restaurant',
+        entity_id: restaurantId,
+        after_state: { verification_status: status, notes },
+      });
       await this.syncRemote();
       return;
     }
@@ -840,6 +1052,14 @@ export class PlatformService {
         })
         .eq('id', partnerId);
       if (error) throw new Error(error.message);
+      await sb.from('audit_logs').insert({
+        actor_id: adminId,
+        actor_role: 'super_admin',
+        action: `partner_${status}`,
+        entity_type: 'delivery_partner',
+        entity_id: partnerId,
+        after_state: { verification_status: status, notes },
+      });
       await this.syncRemote();
       return;
     }
@@ -868,6 +1088,14 @@ export class PlatformService {
     if (!this.isLocalMode && sb) {
       const { error } = await sb.from('restaurants').update({ commission_rate: commissionRate }).eq('id', restaurantId);
       if (error) throw new Error(error.message);
+      await sb.from('audit_logs').insert({
+        actor_id: adminId,
+        actor_role: 'super_admin',
+        action: 'restaurant_commission_updated',
+        entity_type: 'restaurant',
+        entity_id: restaurantId,
+        after_state: { commission_rate: commissionRate },
+      });
       await this.syncRemote();
       return;
     }
@@ -895,6 +1123,14 @@ export class PlatformService {
     if (!this.isLocalMode && sb) {
       await sb.from('profiles').update({ status: suspend ? 'suspended' : 'active' }).eq('id', targetUserId);
       await sb.from('delivery_partners').update({ is_suspended: suspend, ...(suspend ? { is_online: false } : {}) }).eq('user_id', targetUserId);
+      await sb.from('audit_logs').insert({
+        actor_id: adminId,
+        actor_role: 'super_admin',
+        action: suspend ? 'account_suspended' : 'account_reactivated',
+        entity_type: 'profile',
+        entity_id: targetUserId,
+        after_state: { suspended: suspend },
+      });
       await this.syncRemote();
       return;
     }
@@ -921,12 +1157,12 @@ export class PlatformService {
   }
 
   async processRefund(params: { order_id: string; amount: number; reason: string; admin_id: string }) {
-    const sb = getSupabaseClient();
-    if (!this.isLocalMode && sb) {
-      const { data, error } = await sb.functions.invoke('process-refund', {
-        body: { order_id: params.order_id, amount: params.amount, reason: params.reason },
+    if (!this.isLocalMode && getSupabaseClient()) {
+      const data = await this.invokeEdge<{ refund: unknown }>('process-refund', {
+        order_id: params.order_id,
+        amount: params.amount,
+        reason: params.reason,
       });
-      if (error) throw new Error(error.message);
       await this.syncRemote();
       return data.refund;
     }
@@ -934,15 +1170,11 @@ export class PlatformService {
   }
 
   async runSettlementBatch(adminId: string) {
-    const sb = getSupabaseClient();
-    if (!this.isLocalMode && sb) {
-      const { error } = await sb.functions.invoke('compute-settlements', {
-        body: {
-          period_start: new Date(Date.now() - 30 * 86400000).toISOString(),
-          period_end: new Date().toISOString(),
-        },
+    if (!this.isLocalMode && getSupabaseClient()) {
+      await this.invokeEdge('compute-settlements', {
+        period_start: new Date(Date.now() - 30 * 86400000).toISOString(),
+        period_end: new Date().toISOString(),
       });
-      if (error) throw new Error(error.message);
       await this.syncRemote();
       return;
     }
@@ -1023,6 +1255,14 @@ export class PlatformService {
     if (!this.isLocalMode && sb) {
       const { error } = await sb.from('coupons').insert({ ...coupon, created_by: adminId });
       if (error) throw new Error(error.message);
+      await sb.from('audit_logs').insert({
+        actor_id: adminId,
+        actor_role: 'super_admin',
+        action: 'coupon_created',
+        entity_type: 'coupon',
+        entity_id: coupon.code,
+        after_state: coupon,
+      });
       await this.syncRemote();
       return;
     }
@@ -1053,6 +1293,14 @@ export class PlatformService {
     if (!this.isLocalMode && sb) {
       const { error } = await sb.from('promotional_banners').insert(banner);
       if (error) throw new Error(error.message);
+      await sb.from('audit_logs').insert({
+        actor_id: adminId,
+        actor_role: 'super_admin',
+        action: 'banner_created',
+        entity_type: 'promotional_banner',
+        entity_id: banner.title,
+        after_state: banner,
+      });
       await this.syncRemote();
       return;
     }
@@ -1087,6 +1335,14 @@ export class PlatformService {
       }));
       const { error } = await sb.from('platform_settings').upsert(entries);
       if (error) throw new Error(error.message);
+      await sb.from('audit_logs').insert({
+        actor_id: adminId,
+        actor_role: 'super_admin',
+        action: 'platform_settings_updated',
+        entity_type: 'platform_settings',
+        entity_id: 'global',
+        after_state: nextSettings,
+      });
       await this.syncRemote();
       return;
     }
@@ -1127,8 +1383,7 @@ export class PlatformService {
   async deleteCustomerAccount(userId: string) {
     const sb = getSupabaseClient();
     if (!this.isLocalMode && sb) {
-      const { error } = await sb.functions.invoke('delete-account');
-      if (error) throw new Error(error.message);
+      await this.invokeEdge('delete-account');
       await sb.auth.signOut();
       return;
     }

@@ -159,7 +159,7 @@ export const AuthPage: React.FC<{ onAuthenticated: () => Promise<void> }> = ({ o
         <div className="p-3.5 rounded-xl bg-[var(--zr-surface-muted)] text-xs space-y-1.5">
           <div className="flex items-center gap-1.5 font-semibold">
             <Sparkles className="size-3.5 text-[var(--zr-brand)]" />
-            <span>Seeded Verification Account (Local Mode)</span>
+            <span>Verification Account (Live & Local)</span>
           </div>
           <p className="text-[var(--zr-text-muted)]">
             Email: <code>customer@zestroute.in</code> · Password: <code>ZestCustomer#2026</code>

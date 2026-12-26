@@ -1,7 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Button, ThemeToggle, ToastProvider } from '@zestroute/ui';
+import { Button, NotificationBell, PortalSwitcher, ThemeToggle, ToastProvider } from '@zestroute/ui';
 import { Bike, IndianRupee, LogOut, Navigation } from 'lucide-react';
 import { deliveryService, useDeliveryAuth, useDeliverySnapshot } from './services/deliveryApi';
 import { DeliveryAuthPage, PartnerOnboardingPage } from './pages/AuthAndOnboardingPage';
@@ -39,6 +39,10 @@ const DeliveryShell: React.FC = () => {
             <span className="font-extrabold">ZestRoute Rider</span>
           </Link>
           <div className="flex items-center gap-2">
+            <NotificationBell
+              notifications={db.notifications.filter((n) => n.user_id === session.profile.id)}
+              onMarkRead={(nid) => void deliveryService.markNotificationRead(nid)}
+            />
             <ThemeToggle />
             <Button variant="ghost" size="sm" onClick={() => void deliveryService.signOut().then(reload)}>
               <LogOut className="size-4" />
@@ -59,6 +63,10 @@ const DeliveryShell: React.FC = () => {
           </Routes>
         )}
       </main>
+
+      <div className="pb-14">
+        <PortalSwitcher current="delivery" />
+      </div>
 
       {partner && (
         <nav className="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--zr-border)] bg-[var(--zr-surface)] zr-safe-bottom">

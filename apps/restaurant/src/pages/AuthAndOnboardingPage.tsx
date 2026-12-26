@@ -89,7 +89,7 @@ export const RestaurantAuthPage: React.FC<{ onAuthenticated: () => Promise<void>
         </form>
 
         <div className="p-3.5 rounded-xl bg-[var(--zr-surface-muted)] text-xs text-[var(--zr-text-muted)] space-y-1">
-          <p className="font-bold text-[var(--zr-text)]">Seeded Restaurant Owner (Local Mode)</p>
+          <p className="font-bold text-[var(--zr-text)]">Restaurant Owner Account (Live & Local)</p>
           <p>Email: <code>owner@zestroute.in</code> · Password: <code>ZestOwner#2026</code></p>
         </div>
       </Card>

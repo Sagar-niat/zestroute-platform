@@ -44,6 +44,17 @@ Deno.serve(async (req) => {
     }).select().single();
 
     await admin.from('orders').update({ status: 'refunded' }).eq('id', parsed.data.order_id);
+    await admin.from('payments').update({
+      status: parsed.data.amount < Number(payment.amount) ? 'partially_refunded' : 'refunded',
+    }).eq('id', payment.id);
+
+    const { data: custProf } = await admin.from('profiles').select('wallet_balance').eq('id', payment.customer_id).maybeSingle();
+    if (custProf) {
+      await admin.from('profiles').update({
+        wallet_balance: Number((Number(custProf.wallet_balance ?? 0) + parsed.data.amount).toFixed(2)),
+      }).eq('id', payment.customer_id);
+    }
+
     await admin.from('transactions').insert({
       order_id: parsed.data.order_id,
       user_id: payment.customer_id,
@@ -51,6 +62,14 @@ Deno.serve(async (req) => {
       direction: 'debit',
       amount: parsed.data.amount,
       description: `Refund processed: ${parsed.data.reason}`,
+    });
+
+    await admin.from('notifications').insert({
+      user_id: payment.customer_id,
+      title: `Refund Processed · Rs.${parsed.data.amount.toFixed(2)}`,
+      body: `Refund credited to your ZestWallet (${parsed.data.reason})`,
+      category: 'payout',
+      action_url: '/wallet',
     });
 
     await admin.from('audit_logs').insert({

@@ -76,15 +76,34 @@ export const OperationsAndEarningsPage: React.FC<{ restaurant: Restaurant }> = (
 
       <Card className="p-5 space-y-3">
         <h2 className="font-bold text-base">Customer Feedback ({reviews.length})</h2>
-        {reviews.map((rv) => (
-          <div key={rv.id} className="p-3 rounded-xl bg-[var(--zr-surface-muted)] text-sm space-y-1">
-            <div className="flex justify-between font-bold">
-              <span>{rv.customer_name ?? 'Customer'}</span>
-              <span>★ {rv.food_rating}/5</span>
+        {reviews.length === 0 ? (
+          <p className="text-xs text-[var(--zr-text-muted)]">Customer reviews for delivered orders will appear here.</p>
+        ) : (
+          reviews.map((rv) => (
+            <div key={rv.id} className="p-3 rounded-xl bg-[var(--zr-surface-muted)] text-sm space-y-2">
+              <div className="flex justify-between font-bold">
+                <span>{rv.customer_name ?? 'Customer'}</span>
+                <span>★ {rv.food_rating}/5</span>
+              </div>
+              {rv.comment && <p className="text-xs text-[var(--zr-text-muted)]">{rv.comment}</p>}
+              {rv.restaurant_reply ? (
+                <p className="text-xs text-emerald-600 font-semibold">Reply: {rv.restaurant_reply}</p>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void restaurantService
+                      .replyToReview(rv.id, 'Thank you for ordering with us! We appreciate your feedback.')
+                      .then(() => pushToast('Reply published'))
+                  }
+                >
+                  Reply to Review
+                </Button>
+              )}
             </div>
-            {rv.comment && <p className="text-xs text-[var(--zr-text-muted)]">{rv.comment}</p>}
-          </div>
-        ))}
+          ))
+        )}
       </Card>
     </div>
   );

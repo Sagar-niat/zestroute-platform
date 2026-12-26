@@ -60,7 +60,7 @@ export const AdminAuthPage: React.FC<{ onAuthenticated: () => Promise<void> }> =
         </form>
 
         <div className="p-3.5 rounded-xl bg-[var(--zr-surface-muted)] text-xs text-[var(--zr-text-muted)] space-y-1">
-          <p className="font-bold text-[var(--zr-text)]">Seeded Super Admin (Local Mode)</p>
+          <p className="font-bold text-[var(--zr-text)]">Super Admin Account (Live & Local)</p>
           <p>Email: <code>admin@zestroute.in</code> · Password: <code>ZestAdmin#2026</code></p>
         </div>
       </Card>

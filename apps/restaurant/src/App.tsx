@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Button, ThemeToggle, ToastProvider } from '@zestroute/ui';
+import { Button, NotificationBell, PortalSwitcher, ThemeToggle, ToastProvider } from '@zestroute/ui';
 import { BarChart3, BellRing, ChefHat, IndianRupee, LogOut, PlusCircle, UtensilsCrossed } from 'lucide-react';
 import { restaurantService, useRestaurantAuth, useRestaurantSnapshot } from './services/restaurantApi';
 import { RestaurantAuthPage, RestaurantOnboardingPage } from './pages/AuthAndOnboardingPage';
@@ -82,6 +82,10 @@ const RestaurantShell: React.FC = () => {
           </nav>
 
           <div className="flex items-center gap-2">
+            <NotificationBell
+              notifications={db.notifications.filter((n) => n.user_id === session.profile.id)}
+              onMarkRead={(nid) => void restaurantService.markNotificationRead(nid)}
+            />
             <ThemeToggle />
             <Button variant="ghost" size="sm" onClick={() => void restaurantService.signOut().then(reload)}>
               <LogOut className="size-4" />
@@ -104,6 +108,7 @@ const RestaurantShell: React.FC = () => {
           </Routes>
         )}
       </main>
+      <PortalSwitcher current="restaurant" />
     </div>
   );
 };

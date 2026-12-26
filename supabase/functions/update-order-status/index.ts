@@ -135,7 +135,23 @@ Deno.serve(async (req) => {
           completed_at: nowIso,
         }).eq('order_id', order.id).eq('partner_id', partner.id).eq('status', 'accepted');
       }
+
+      const { data: custProf } = await admin.from('profiles').select('reward_points').eq('id', order.customer_id).maybeSingle();
+      if (custProf) {
+        const earnedPts = Math.max(5, Math.floor(Number(order.total_amount) / 20));
+        await admin.from('profiles').update({
+          reward_points: Number(custProf.reward_points ?? 0) + earnedPts,
+        }).eq('id', order.customer_id);
+      }
     }
+
+    await admin.from('notifications').insert({
+      user_id: order.customer_id,
+      title: `Order ${order.order_number} · ${to_status.replace(/_/g, ' ').toUpperCase()}`,
+      body: reason ?? `Your order is now ${to_status.replace(/_/g, ' ')}`,
+      category: 'order',
+      action_url: `/orders/${order.id}`,
+    });
 
     return jsonResponse({ order: updated });
   } catch (err) {

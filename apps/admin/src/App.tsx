@@ -1,7 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Button, ThemeToggle, ToastProvider } from '@zestroute/ui';
+import { Button, PortalSwitcher, ThemeToggle, ToastProvider } from '@zestroute/ui';
 import { Activity, IndianRupee, LogOut, Settings, Shield, Store, Truck } from 'lucide-react';
 import { adminService, useAdminAuth } from './services/adminApi';
 import { AdminAuthPage } from './pages/AuthPage';
@@ -79,6 +79,7 @@ const AdminShell: React.FC = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <PortalSwitcher current="admin" />
     </div>
   );
 };

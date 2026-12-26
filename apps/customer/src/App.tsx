@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CustomerAddress } from '@zestroute/shared';
-import { ToastProvider } from '@zestroute/ui';
+import { NotificationBell, PortalSwitcher, ToastProvider } from '@zestroute/ui';
 import { Home, Search, ShoppingBag, Receipt, User, Wallet, Utensils } from 'lucide-react';
-import { customerService, useCustomerAuth } from './services/customerApi';
+import { customerService, useCustomerAuth, usePlatformSnapshot } from './services/customerApi';
 import { useCartStore } from './store/cartStore';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
@@ -19,6 +19,7 @@ const queryClient = new QueryClient();
 
 const CustomerShell: React.FC = () => {
   const { session, loading, reload } = useCustomerAuth();
+  const db = usePlatformSnapshot();
   const [selectedAddress, setSelectedAddress] = useState<CustomerAddress | null>(null);
   const cartCount = useCartStore((s) => s.items.reduce((sum, i) => sum + i.quantity, 0));
   const location = useLocation();
@@ -81,6 +82,11 @@ const CustomerShell: React.FC = () => {
               );
             })}
           </nav>
+
+          <NotificationBell
+            notifications={db.notifications.filter((n) => n.user_id === session.profile.id)}
+            onMarkRead={(nid) => void customerService.markNotificationRead(nid)}
+          />
         </div>
       </header>
 
@@ -118,6 +124,10 @@ const CustomerShell: React.FC = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+
+      <div className="hidden md:block">
+        <PortalSwitcher current="customer" />
+      </div>
 
       {/* Mobile Bottom Navigation */}
       <nav
